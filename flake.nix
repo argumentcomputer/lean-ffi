@@ -66,6 +66,11 @@
           # Rust package
           craneLib = (crane.mkLib pkgs).overrideToolchain rustToolchain;
           src = craneLib.cleanCargoSource ./.;
+          # Lean 4.35+'s lean.h falls back to `#include <math.h>` when parsed
+          # with libclang < 22; expose nixpkgs's libc headers to bindgen.
+          bindgenExtraClangArgs = pkgs.lib.optionalString (
+            pkgs.stdenv.cc.libc_dev != null
+          ) "-isystem ${pkgs.stdenv.cc.libc_dev}/include";
           craneArgs = {
             inherit src;
             strictDeps = true;
@@ -74,6 +79,7 @@
             LEAN_SYSROOT = "${lean}";
             # bindgen needs libclang to parse C headers
             LIBCLANG_PATH = "${pkgs.llvmPackages.libclang.lib}/lib";
+            BINDGEN_EXTRA_CLANG_ARGS = bindgenExtraClangArgs;
 
             buildInputs =
               [ ]
@@ -150,6 +156,7 @@
             hardeningDisable = [ "fortify" ];
             # Add libclang for FFI with rust-bindgen
             LIBCLANG_PATH = "${pkgs.llvmPackages.libclang.lib}/lib";
+            BINDGEN_EXTRA_CLANG_ARGS = bindgenExtraClangArgs;
             packages = with pkgs; [
               clang
               rustToolchain

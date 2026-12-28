@@ -735,11 +735,21 @@ impl LeanByteArray<LeanOwned> {
 
     /// Duplicate this byte array into a new exclusively owned copy.
     /// Consumes self, decrementing the original's refcount.
-    /// Use this to get an exclusive copy before mutation. Wraps `lean_copy_byte_array`.
+    /// Use this to get an exclusive copy before mutation.
     /// To construct a `ByteArray` from a Rust `&[u8]`, use [`from_bytes`](Self::from_bytes).
     pub fn copy(self) -> Self {
-        let result = unsafe { include::lean_copy_byte_array(self.into_raw()) };
-        LeanByteArray(LeanOwned(result))
+        let len = self.len();
+        let dst = unsafe { include::lean_alloc_sarray(1, len, len) };
+        if len > 0 {
+            unsafe {
+                std::ptr::copy_nonoverlapping(
+                    include::lean_sarray_cptr(self.0.as_raw()),
+                    include::lean_sarray_cptr(dst),
+                    len,
+                );
+            }
+        }
+        LeanByteArray(LeanOwned(dst))
     }
 
     /// Consume without calling `lean_dec`.
